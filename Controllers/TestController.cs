@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -65,4 +66,33 @@ public class TestController(AppDbContext context) : ControllerBase
 
         return Ok(students);
     }
+    [HttpGet("dashboard")]
+    public async Task<IActionResult> GetDashboardData ([FromQuery] int page =1, CancellationToken cancellationToken = default)
+    {
+        const int pageSize = 20;
+        if (page < 1 ) page = 1;
+        //Todo 1: Stable sort by name, then apply server-side pagination
+        var pagedStudents = await context.Students
+        .OrderBy(s => s.Name) //Stable sort as required by the manual
+      .Skip((page - 1) * pageSize)
+      .Take(pageSize)
+      .ToListAsync(cancellationToken);
+      //Todo 2:Top 5 course by enrollment count (GroupBy and Aggreggate)
+var topCourse = await context.Enrollments
+ .GroupBy( e => new { e.CourseId, e.Course.Title}) //Grouping by course to get the Title
+.Select(g => new
+ { CourseTitle = g.Key.Title,
+ EnrollmentCount =g.Count()//Datbase does the math (COUNT(*))
+ })
+ .OrderByDescending( c => c.EnrollmentCount) //Get tjhe most popularfirst
+ .Take(5)
+ .ToListAsync (cancellationToken);
+ //Combine both result for the dashboard view
+ return Ok ( new 
+ { Currentpage=page,
+ PageSize =pageSize,
+ Students = pagedStudents,
+ TopCourse = topCourse
+ });
+  }
 }
