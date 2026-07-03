@@ -14,7 +14,8 @@ public class Enrollment
     public decimal? Grade { get; set; } 
     
     public DateTime EnrolledAt { get; set; } = DateTime.UtcNow;
-
+// Added for Exercise 9 bulk archiving
+    public bool IsArchived { get; set; } = false;
     // Navigation properties back to entities for relational integrity
     public Student Student { get; set; } = null!;
     

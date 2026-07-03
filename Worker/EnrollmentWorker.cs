@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Extensions.DependencyInjection;
+using TmsApi.Services; // Crucial import so C# can find IEnrollmentService!
 
 namespace TmsApi;
 

@@ -1,12 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Internal;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using TmsApi.Data;
-using TmsApi.Entities;
 
 namespace TmsApi.Controllers;
 
@@ -66,6 +60,7 @@ public class TestController(AppDbContext context) : ControllerBase
 
         return Ok(students);
     }
+    
     [HttpGet("dashboard")]
     public async Task<IActionResult> GetDashboardData ([FromQuery] int page =1, CancellationToken cancellationToken = default)
     {
@@ -95,4 +90,42 @@ var topCourse = await context.Enrollments
  TopCourse = topCourse
  });
   }
+ [HttpGet("nplusone-trap")]
+public async Task<IActionResult> GetNPlusOneTrap(CancellationToken cancellationToken)
+{
+    var students = await context.Students.AsNoTracking().ToListAsync(cancellationToken);
+
+    var result = new List<object>();
+
+    foreach (var s in students)
+    {
+        var count = await context.Enrollments
+            .AsNoTracking()
+            .CountAsync(e => e.StudentId == s.Id, cancellationToken);
+
+        result.Add(new
+        {
+            StudentName = s.Name,
+            EnrollmentCount = count
+        });
+    }
+
+    return Ok(result);
+}
+[HttpGet("nplusone-fixed")]
+public async Task<IActionResult> GetNPlusOneFixed(CancellationToken cancellationToken)
+{
+    var report = await context.Students
+        .AsNoTracking()
+        .Select(s => new
+        {
+            StudentName = s.Name,
+            EnrollmentCount = s.Enrollments.Count
+        })
+        .ToListAsync(cancellationToken);
+
+    return Ok(report);
+}
+
+
 }
