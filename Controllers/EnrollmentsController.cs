@@ -1,47 +1,46 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using TmsApi.Models;
+using TmsApi.Dtos;
+using TmsApi.Services;
 
 namespace TmsApi.Controllers;
 
 [ApiController]
-// Route explicitly configured in lowercase "api/enrollments" for consistent Scalar UI rendering
-[Route("api/enrollments")]
-public class EnrollmentsController : ControllerBase
+[Route("api/courses/{courseId:int}/enrollments")]
+public class EnrollmentsController(
+    ICourseService courseService,
+    IEnrollmentService enrollmentService) : ControllerBase
 {
-    private readonly IEnrollmentService _enrollmentService;
-
-    public EnrollmentsController(IEnrollmentService enrollmentService)
+    [HttpGet("{id:int}", Name = nameof(GetEnrollment))]
+    public async Task<ActionResult<EnrollmentResponseDto>> GetEnrollment(int courseId, int id, CancellationToken ct)
     {
-        _enrollmentService = enrollmentService;
+        var enrollment = await enrollmentService.GetByIdAsync(courseId, id, ct);
+        return enrollment is not null ? Ok(enrollment) : NotFound();
     }
 
     [HttpPost]
-    public async Task<IActionResult> Enroll([FromBody] EnrollmentRequest request)
+    public async Task<ActionResult<EnrollmentResponseDto>> EnrollStudent(int courseId, EnrollStudentRequest request, CancellationToken ct)
     {
-        // 1. Extract the structured student model from the request payload
-        var student = request.Student;
+        // 1. Look up the parent course. If null, return 404 NotFound
+        var course = await courseService.GetByIdAsync(courseId, ct);
+        if (course is null)
+        {
+            return NotFound();
+        }
 
-        // 2. Extract the structured course model from the request payload
-        var course = request.Course;
+        // 2. Check capacity. If full, return 409 Conflict
+        if (course.EnrollmentCount >= course.MaxCapacity)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Title = "Course is full",
+                Detail = $"Course '{course.Title}' has reached its maximum capacity of {course.MaxCapacity}.",
+                Status = StatusCodes.Status409Conflict
+            });
+        }
 
-        // 3. Forward parameters to the core enrollment service using standard identifiers
-        var record = await _enrollmentService.EnrollAsync(student.Id, course.Code);
-        return Ok(record);
-    }
-
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(string id)
-    {
-        var record = await _enrollmentService.GetByIdAsync(id);
-        if (record == null) return NotFound();
-        return Ok(record);
-    }
-
-    [HttpDelete("{id}")]
-    public async Task<IActionResult> Delete(string id)
-    {
-        var success = await _enrollmentService.DeleteAsync(id);
-        if (!success) return NotFound();
-        return Ok(new { message = "Enrollment successfully deleted" });
+        // 3. Otherwise, create the enrollment and return 201 Created
+        var enrollment = await enrollmentService.CreateAsync(courseId, request, ct);
+        return CreatedAtAction(nameof(GetEnrollment), new { courseId, id = enrollment.Id }, enrollment);
     }
 }

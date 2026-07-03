@@ -4,6 +4,9 @@ namespace TmsApi.Models;
 
 public class Student
 {
+    // Added for Exercise 9 soft-delete filter
+    public bool IsDeleted { get; set; } = false;
+
     // Corresponds to: readonly id: string
     public string Id { get; set; } = string.Empty;
     
@@ -53,7 +56,8 @@ public class Student
         {
             Id = student.Id,
             Name = student.Name,
-            EnrollmentDate = DateTime.UtcNow // Sets current timestamp similar to Temporal.Now.instant()
+            EnrollmentDate = DateTime.UtcNow,
+            IsDeleted = student.IsDeleted
         };
     }
 }

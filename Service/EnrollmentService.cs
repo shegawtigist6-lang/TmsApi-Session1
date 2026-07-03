@@ -1,103 +1,33 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
+using Microsoft.EntityFrameworkCore;
+using TmsApi.Data;
+using TmsApi.Dtos;
+using TmsApi.Entities;
 
-namespace TmsApi;
+namespace TmsApi.Services;
 
-// --- The contract --
-public interface IEnrollmentService
+public class EnrollmentService(AppDbContext context, ILogger<EnrollmentService> logger) : IEnrollmentService
 {
-    Task<EnrollmentRecord> EnrollAsync(string studentId, string courseCode);
-    Task<EnrollmentRecord?> GetByIdAsync(string id);
-    Task<IReadOnlyList<EnrollmentRecord>> GetAllAsync();
-    Task<bool> DeleteAsync(string id);
-}
+    public async Task<EnrollmentResponseDto?> GetByIdAsync(int courseId, int id, CancellationToken ct) =>
+        await context.Enrollments
+            .AsNoTracking()
+            .Where(e => e.Id == id && e.CourseId == courseId)
+            .Select(e => new EnrollmentResponseDto(e.Id, e.CourseId, e.StudentId, e.EnrolledAt))
+            .FirstOrDefaultAsync(ct);
 
-// --- The in-memory implementation --
-public class EnrollmentService : IEnrollmentService
-{
-    private readonly Dictionary<string, EnrollmentRecord> _store = new();
-    private readonly ILogger<EnrollmentService> _logger;
-
-    public EnrollmentService(ILogger<EnrollmentService> logger)
+    public async Task<EnrollmentResponseDto> CreateAsync(int courseId, EnrollStudentRequest request, CancellationToken ct)
     {
-        _logger = logger;
-    }
-
-    // 1. Audit and Fix: Added duplicate check and LogWarning
-    public Task<EnrollmentRecord> EnrollAsync(string studentId, string courseCode)
-    {
-        // Check for duplicate enrollment
-        var existing = _store.Values
-            .FirstOrDefault(e => e.StudentId == studentId && e.CourseCode == courseCode);
-
-        if (existing is not null)
+        var enrollment = new Enrollment
         {
-            // WARNING: Something unexpected but recoverable happened (structured layout)
-            _logger.LogWarning(
-                "Duplicate enrollment attempt {StudentId} already in {CourseCode} (record {EnrollmentId})",
-                studentId, courseCode, existing.Id);
+            CourseId = courseId,
+            StudentId = request.StudentId,
+            EnrolledAt = DateTime.UtcNow
+        };
 
-            return Task.FromResult(existing);
-        }
+        context.Enrollments.Add(enrollment);
+        await context.SaveChangesAsync(ct);
 
-        var id = Guid.NewGuid().ToString("N")[..8];
-        var record = new EnrollmentRecord(id, studentId, courseCode, DateTime.UtcNow);
-        _store[id] = record;
+        logger.LogInformation("Student {StudentId} enrolled into course {CourseId}", request.StudentId, courseId);
 
-        // INFORMATION: A business event completed successfully
-        _logger.LogInformation(
-            "Enrolled {StudentId} in {CourseCode} record {EnrollmentId}",
-            studentId, courseCode, id);
-
-        return Task.FromResult(record);
-    }
-
-    // 2. Audit and Fix: Added LogWarning when record is not found
-    public Task<EnrollmentRecord?> GetByIdAsync(string id)
-    {
-        _store.TryGetValue(id, out var record);
-        
-        if (record is null)
-        {
-            // WARNING: Missing resource under lookup
-            _logger.LogWarning("Enrollment {EnrollmentId} not found", id);
-        }
-
-        return Task.FromResult(record);
-    }
-
-    public Task<IReadOnlyList<EnrollmentRecord>> GetAllAsync()
-    {
-        IReadOnlyList<EnrollmentRecord> all = _store.Values.ToList();
-        return Task.FromResult(all);
-    }
-
-    // 3. Audit and Fix: Added LogInformation and LogWarning for deletion states
-    public Task<bool> DeleteAsync(string id)
-    {
-        var removed = _store.Remove(id);
-        
-        if (removed)
-        {
-            // INFORMATION: Successful state change
-            _logger.LogInformation("Deleted enrollment {EnrollmentId}", id);
-        }
-        else
-        {
-            // WARNING: Deletion targeted a non-existent item
-            _logger.LogWarning("Delete failed enrollment {EnrollmentId} not found", id);
-        }
-
-        return Task.FromResult(removed);
+        return (await GetByIdAsync(courseId, enrollment.Id, ct))!;
     }
 }
-
-// --- The data shape --
-public record EnrollmentRecord(
-    string Id,
-    string StudentId,
-    string CourseCode,
-    DateTime EnrolledAt);
