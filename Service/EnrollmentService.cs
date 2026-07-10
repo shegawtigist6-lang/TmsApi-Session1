@@ -7,6 +7,9 @@ namespace TmsApi.Services;
 
 public class EnrollmentService(AppDbContext context, ILogger<EnrollmentService> logger) : IEnrollmentService
 {
+    // =========================================================================
+    // GET SINGLE ENROLLMENT BY ID
+    // =========================================================================
     public async Task<EnrollmentResponseDto?> GetByIdAsync(int courseId, int id, CancellationToken ct) =>
         await context.Enrollments
             .AsNoTracking()
@@ -14,6 +17,22 @@ public class EnrollmentService(AppDbContext context, ILogger<EnrollmentService> 
             .Select(e => new EnrollmentResponseDto(e.Id, e.CourseId, e.StudentId, e.EnrolledAt))
             .FirstOrDefaultAsync(ct);
 
+    // =========================================================================
+    // 💡 NEW METHOD - Added to satisfy Step 6 and complete Step 5 Verification
+    // =========================================================================
+    public async Task<List<EnrollmentResponseDto>> GetByCourseAsync(int courseId, CancellationToken ct)
+    {
+        // Fetches all enrollments for a specific course, tracking disabled for optimization
+        return await context.Enrollments
+            .AsNoTracking()
+            .Where(e => e.CourseId == courseId)
+            .Select(e => new EnrollmentResponseDto(e.Id, e.CourseId, e.StudentId, e.EnrolledAt))
+            .ToListAsync(ct);
+    }
+
+    // =========================================================================
+    // CREATE NEW ENROLLMENT
+    // =========================================================================
     public async Task<EnrollmentResponseDto> CreateAsync(int courseId, EnrollStudentRequest request, CancellationToken ct)
     {
         var enrollment = new Enrollment
