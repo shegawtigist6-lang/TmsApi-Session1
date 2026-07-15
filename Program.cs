@@ -24,7 +24,7 @@ builder.Services.AddApiVersioning(options =>
     options.DefaultApiVersion = new ApiVersion(1, 0);
     options.AssumeDefaultVersionWhenUnspecified = true;
     options.ReportApiVersions = true;
-   options.ApiVersionReader = ApiVersionReader.Combine(
+    options.ApiVersionReader = ApiVersionReader.Combine(
             new UrlSegmentApiVersionReader(),
             new HeaderApiVersionReader("X-Api-Version")
         );
@@ -52,6 +52,9 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
+// Register the deprecation middleware early in the pipeline
+app.UseMiddleware<TmsApi.Middleware.V1DeprecationMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -67,7 +70,7 @@ if (app.Environment.IsDevelopment())
                .AddDocument("v2", "API Version 2.0");
     });
 }
-app.UseMiddleware<TmsApi.Middleware.V1DeprecationMiddleware>();
+
 app.MapControllers();
 
 if (app.Environment.IsDevelopment())
