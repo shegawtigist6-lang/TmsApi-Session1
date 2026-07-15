@@ -15,3 +15,9 @@ public record CreateCourseRequest
     [Range(1, 200)]
     public int MaxCapacity { get; init; }
 }
+
+// Placed outside the class braces so it can be seen globally
+public record UpdateCourseRequest(
+    [Required][MaxLength(200)] string Title, 
+    [Range(1, 200)] int MaxCapacity
+);

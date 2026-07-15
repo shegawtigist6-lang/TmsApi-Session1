@@ -18,7 +18,7 @@ public class EnrollmentService(AppDbContext context, ILogger<EnrollmentService> 
             .FirstOrDefaultAsync(ct);
 
     // =========================================================================
-    // 💡 NEW METHOD - Added to satisfy Step 6 and complete Step 5 Verification
+    // NEW METHOD - Added to satisfy Step 6 and complete Step 5 Verification
     // =========================================================================
     public async Task<List<EnrollmentResponseDto>> GetByCourseAsync(int courseId, CancellationToken ct)
     {
@@ -48,5 +48,31 @@ public class EnrollmentService(AppDbContext context, ILogger<EnrollmentService> 
         logger.LogInformation("Student {StudentId} enrolled into course {CourseId}", request.StudentId, courseId);
 
         return (await GetByIdAsync(courseId, enrollment.Id, ct))!;
+    }
+
+    // =========================================================================
+    // UPDATE ENROLLMENT STATUS
+    // =========================================================================
+    public async Task<EnrollmentResponseDto?> UpdateStatusAsync(int courseId, int id, UpdateEnrollmentRequest request, CancellationToken ct)
+    {
+        var enrollment = await context.Enrollments.FirstOrDefaultAsync(e => e.Id == id && e.CourseId == courseId, ct);
+        if (enrollment is null) return null;
+
+        await context.SaveChangesAsync(ct);
+        return new EnrollmentResponseDto(enrollment.Id, enrollment.CourseId, enrollment.StudentId, enrollment.EnrolledAt);
+    }
+
+    // =========================================================================
+    // CANCEL OR REMOVE ENROLLMENT
+    // =========================================================================
+    public async Task<bool> CancelEnrollmentAsync(int courseId, int id, CancellationToken ct)
+    {
+        var enrollment = await context.Enrollments.FirstOrDefaultAsync(e => e.Id == id && e.CourseId == courseId, ct);
+        if (enrollment is null) return false;
+
+        context.Enrollments.Remove(enrollment);
+        await context.SaveChangesAsync(ct);
+
+        return true;
     }
 }

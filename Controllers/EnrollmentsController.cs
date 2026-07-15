@@ -73,4 +73,38 @@ public class EnrollmentsController(
         var enrollment = await enrollmentService.CreateAsync(courseId, request, ct);
         return CreatedAtAction(nameof(GetEnrollment), new { courseId, id = enrollment.Id }, enrollment);
     }
+
+    // =========================================================================
+    // PUT: UPDATE ENROLLMENT STATUS
+    // =========================================================================
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(typeof(EnrollmentResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [EndpointSummary("Update enrollment status")]
+    [EndpointDescription("Updates the details/status of an existing student enrollment in a course.")]
+    public async Task<IActionResult> UpdateEnrollment(int courseId, int id, UpdateEnrollmentRequest request, CancellationToken ct)
+    {
+        var course = await courseService.GetByIdAsync(courseId, ct);
+        if (course is null) return NotFound();
+
+        var result = await enrollmentService.UpdateStatusAsync(courseId, id, request, ct);
+        return result is not null ? Ok(result) : NotFound();
+    }
+
+    // =========================================================================
+    // DELETE: CANCEL OR REMOVE ENROLLMENT
+    // =========================================================================
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [EndpointSummary("Cancel or delete enrollment")]
+    [EndpointDescription("Removes a student's enrollment record from a course.")]
+    public async Task<IActionResult> DeleteEnrollment(int courseId, int id, CancellationToken ct)
+    {
+        var course = await courseService.GetByIdAsync(courseId, ct);
+        if (course is null) return NotFound();
+
+        var deleted = await enrollmentService.CancelEnrollmentAsync(courseId, id, ct);
+        return deleted ? NoContent() : NotFound();
+    }
 }

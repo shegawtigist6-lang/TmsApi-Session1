@@ -93,6 +93,9 @@ namespace TmsApi.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("MaxCapacity")
                         .HasColumnType("integer");
 

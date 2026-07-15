@@ -53,6 +53,7 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
             new LinkDto(selfUrl!, "update", "PUT"),
             new LinkDto(selfUrl!, "delete", "DELETE"),
             new LinkDto(enrollmentsUrl!, "enrollments", "GET")
+            
         };
 
         // Add enroll link only if the course has available capacity
@@ -98,4 +99,31 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
         var result = await courseService.CreateAsync(request, ct);
         return CreatedAtAction(nameof(GetCourseById), new { id = result.Id }, result);
     }
+    // 4. UPDATE COURSE (PUT)
+    // =========================================================================
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(typeof(CourseResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [EndpointSummary("Update a course")]
+    [EndpointDescription("Updates the title and maximum capacity of an existing course.")]
+    public async Task<IActionResult> UpdateCourse(int id, UpdateCourseRequest request, CancellationToken ct)
+    {
+        var result = await courseService.UpdateAsync(id, request, ct);
+        return result is not null ? Ok(result) : NotFound();
+    }
+
+    // =========================================================================
+    // 5. DELETE COURSE (DELETE)
+    // =========================================================================
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [EndpointSummary("Delete a course")]
+    [EndpointDescription("Removes a course permanently from the system.")]
+    public async Task<IActionResult> DeleteCourse(int id, CancellationToken ct)
+    {
+        var deleted = await courseService.DeleteAsync(id, ct);
+        return deleted ? NoContent() : NotFound();
+    }
+    
 }

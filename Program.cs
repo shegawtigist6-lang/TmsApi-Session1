@@ -15,7 +15,7 @@ builder.Services.AddControllers(options =>
 });
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
-
+builder.Services.AddScoped<IStudentService, StudentService>();
 
 var app = builder.Build();
 app.UseExceptionHandler();
