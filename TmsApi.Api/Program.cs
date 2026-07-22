@@ -5,11 +5,22 @@ using TmsApi.Infrastructure.Services;
 using TmsApi.Infrastructure.Persistence;
 using FluentValidation;
 using Asp.Versioning; 
-
+using MediatR;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
+
+// MediatR, Validators, and Behaviors registrations (Step 8 Additions)
+builder.Services.AddMediatR(cfg =>
+    cfg.RegisterServicesFromAssembly(typeof(TmsApi.Application.Enrollments.Commands.EnrollStudentHandler).Assembly));
+
+builder.Services.AddValidatorsFromAssembly(typeof(TmsApi.Application.Enrollments.Commands.EnrollStudentValidator).Assembly);
+
+builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TmsApi.Application.Behaviors.LoggingBehavior<,>));
+builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TmsApi.Application.Behaviors.ValidationBehavior<,>));
+
+builder.Services.AddExceptionHandler<TmsApi.Api.ExceptionHandlers.GlobalExceptionHandler>();
 
 // Configure OpenAPI documents for version 1 and version 2
 builder.Services.AddOpenApi("v1", options =>

@@ -32,12 +32,11 @@ private static readonly (string Code, string Title, int MaxCapacity)
 ("AI-101", "Applied Machine Learning",20),
 ("AI-201", "Generative AI for Developers", 18),
 ("UX-101", "UX Research and Wireframing", 24),
-("UX-201", "Design Systems and Tokens",
-22),
+("UX-201", "Design Systems and Tokens",22),
 ];
 public static async Task SeedAsync(AppDbContext context, CancellationToken ct = default)
 {
-await context.Database.MigrateAsync(ct);
+//await context.Database.MigrateAsync(ct);
 if (await context.Courses.AnyAsync(ct))
 {
 return;

@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Logging;
+using FluentValidation;
 
 namespace TmsApi.Filters;
 
@@ -22,6 +24,14 @@ public class AuditLogFilter : IActionFilter
     public void OnActionExecuted(ActionExecutedContext context)
     {
         var status = context.HttpContext.Response.StatusCode;
+
+        if (context.Exception is not null)
+        {
+            status = context.Exception is ValidationException
+                ? StatusCodes.Status400BadRequest
+                : StatusCodes.Status500InternalServerError;
+        }
+
         _logger.LogInformation("TMS API response: {StatusCode}", status);
     }
 }

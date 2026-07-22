@@ -1,0 +1,32 @@
+=== 1. POST /api/v2/enrollments (Validation Error) ===
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Server: Kestrel
+Cache-Control: no-cache,no-store
+Expires: -1
+Pragma: no-cache
+Transfer-Encoding: chunked
+api-supported-versions: 1.0, 2.0
+
+{"title":"Validation failed","status":400,"detail":"One or more fields are invalid. See errors for details.","instance":"/api/v2/enrollments","errors":{"CourseCode":["Course code must follow the format XXX-000 (e.g., CSE-101)."]}}
+
+=== 2. GET /api/v1/courses (Deprecated Version) ===
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Server: Kestrel
+Transfer-Encoding: chunked
+api-supported-versions: 1.0, 2.0
+Deprecation: true
+Sunset: Thu, 31 Dec 2026 00:00:00 GMT
+Link: <http://localhost:5105/api/v2/courses>; rel="successor-version"
+
+{"items":[{"id":14,"code":"DAT-201","title":"Advanced SQL and Indexing","maxCapacity":26,"enrollmentCount":0}],"totalCount":25,"page":1,"pageSize":20,"totalPages":2,"hasNext":true,"hasPrevious":false}
+
+=== 3. GET /api/v2/courses (Active Version) ===
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Server: Kestrel
+Transfer-Encoding: chunked
+api-supported-versions: 1.0, 2.0
+
+{"data":[{"id":14,"title":"Advanced SQL and Indexing","code":"DAT-201","maxCapacity":26,"enrollmentCount":0}],"meta":{"totalCount":25,"page":1,"pageSize":20,"totalPages":2,"hasNext":true,"hasPrevious":false},"links":{"self":"/api/v2/courses?page=1&pageSize=20","next":"/api/v2/courses?page=2&pageSize=20","prev":null,"enroll":"/api/v2/enrollments"}}

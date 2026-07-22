@@ -75,4 +75,29 @@ public class EnrollmentService(AppDbContext context, ILogger<EnrollmentService> 
 
         return true;
     }
+    // New implementations for Session 7 Exercise 2 & CQRS
+    public async Task<bool> ExistsAsync(int studentId, string courseCode, CancellationToken ct)
+    {
+        return await context.Enrollments
+            .AnyAsync(e => e.StudentId == studentId && e.Course.Code == courseCode, ct);
+    }
+
+    public async Task AddAsync(Enrollment enrollment, CancellationToken ct)
+    {
+        context.Enrollments.Add(enrollment);
+        await context.SaveChangesAsync(ct);
+    }
+
+    public async Task<IEnumerable<Enrollment>> GetByStudentIdAsync(int studentId, CancellationToken ct)
+    {
+        return await context.Enrollments
+            .Include(e => e.Course)
+            .Where(e => e.StudentId == studentId)
+            .ToListAsync(ct);
+    }
+
+    public Task<EnrollmentResponseDto?> UpdateStatusAsync(int courseId, int id, object request, CancellationToken cancellationToken)
+    {
+        throw new NotImplementedException();
+    }
 }

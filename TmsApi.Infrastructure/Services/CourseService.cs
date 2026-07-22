@@ -108,4 +108,10 @@ public class CourseService(AppDbContext context, ILogger<CourseService> logger) 
 
         return true;
     }
+    // New implementation for Session 7 Exercise 2
+    public async Task<Course?> GetByCodeAsync(string courseCode, CancellationToken ct)
+    {
+        return await context.Courses
+            .FirstOrDefaultAsync(c => c.Code == courseCode, ct);
+    }
 }

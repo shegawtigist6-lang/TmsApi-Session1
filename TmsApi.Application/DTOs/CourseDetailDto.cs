@@ -1,4 +1,5 @@
- namespace TmsApi.Application.DTOs; public record CourseDetailDto
+ namespace TmsApi.Application.DTOs; 
+ public record CourseDetailDto
 {
     public required int Id { get; init;}
     public required string Code {get; init;}

@@ -2,22 +2,28 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using TmsApi.Application.DTOs;
 using TmsApi.Application.Interfaces;
+using Asp.Versioning;
+using MediatR;
+using TmsApi.Application.Enrollments.Commands;
+using TmsApi.Application.Enrollments.Queries;
+
 
 namespace TmsApi.Api.Controllers;
 
 [ApiController]
-[Route("api/courses/{courseId:int}/enrollments")]
 [Tags("Enrollments")]
 [Produces("application/json")]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
 public class EnrollmentsController(
     ICourseService courseService,
-    IEnrollmentService enrollmentService) : ControllerBase
+    IEnrollmentService enrollmentService,
+    IMediator mediator) : ControllerBase
 {
     // =========================================================================
-    // GET ALL ENROLLMENTS FOR A COURSE
+    // GET ALL ENROLLMENTS FOR A COURSE (V1)
     // =========================================================================
-    [HttpGet(Name = "ListCourseEnrollments")]
+    [HttpGet("api/courses/{courseId:int}/enrollments", Name = "ListCourseEnrollments")]
+    [ApiVersion("1.0")]
     [ProducesResponseType(typeof(IReadOnlyList<EnrollmentResponseDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [EndpointSummary("List enrolments for a course")]
@@ -31,9 +37,10 @@ public class EnrollmentsController(
     }
 
     // =========================================================================
-    // GET ENROLLMENT BY ID
+    // GET ENROLLMENT BY ID (V1)
     // =========================================================================
-    [HttpGet("{id:int}", Name = nameof(GetEnrollment))]
+    [HttpGet("api/courses/{courseId:int}/enrollments/{id:int}", Name = nameof(GetEnrollment))]
+    [ApiVersion("1.0")]
     [ProducesResponseType(typeof(EnrollmentResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [EndpointSummary("Get one enrolment for a course")]
@@ -44,21 +51,20 @@ public class EnrollmentsController(
     }
 
     // =========================================================================
-    // POST: ENROLL A STUDENT
+    // POST: ENROLL A STUDENT (V1)
     // =========================================================================
-    [HttpPost]
+    [HttpPost("api/courses/{courseId:int}/enrollments")]
+    [ApiVersion("1.0")]
     [ProducesResponseType(typeof(EnrollmentResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [EndpointSummary("Enrol a student in a course")]
-    [EndpointDescription("Returns 404 if the course does not exist, 409 if the course has reached MaxCapacity.")]
     public async Task<ActionResult<EnrollmentResponseDto>> EnrollStudent(int courseId, EnrollStudentRequest request, CancellationToken ct)
     {
         var course = await courseService.GetByIdAsync(courseId, ct);
         if (course is null) return NotFound();
 
-        // Check if the course has reached its maximum capacity
         if (course.EnrollmentCount >= course.MaxCapacity)
         {
             return Conflict(new ProblemDetails
@@ -69,19 +75,18 @@ public class EnrollmentsController(
             });
         }
 
-        // Persist enrollment changes to PostgreSQL database
         var enrollment = await enrollmentService.CreateAsync(courseId, request, ct);
         return CreatedAtAction(nameof(GetEnrollment), new { courseId, id = enrollment.Id }, enrollment);
     }
 
     // =========================================================================
-    // PUT: UPDATE ENROLLMENT STATUS
+    // PUT: UPDATE ENROLLMENT STATUS (V1)
     // =========================================================================
-    [HttpPut("{id:int}")]
+    [HttpPut("api/courses/{courseId:int}/enrollments/{id:int}")]
+    [ApiVersion("1.0")]
     [ProducesResponseType(typeof(EnrollmentResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [EndpointSummary("Update enrollment status")]
-    [EndpointDescription("Updates the details/status of an existing student enrollment in a course.")]
     public async Task<IActionResult> UpdateEnrollment(int courseId, int id, UpdateEnrollmentRequest request, CancellationToken ct)
     {
         var course = await courseService.GetByIdAsync(courseId, ct);
@@ -92,13 +97,13 @@ public class EnrollmentsController(
     }
 
     // =========================================================================
-    // DELETE: CANCEL OR REMOVE ENROLLMENT
+    // DELETE: CANCEL OR REMOVE ENROLLMENT (V1)
     // =========================================================================
-    [HttpDelete("{id:int}")]
+    [HttpDelete("api/courses/{courseId:int}/enrollments/{id:int}")]
+    [ApiVersion("1.0")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [EndpointSummary("Cancel or delete enrollment")]
-    [EndpointDescription("Removes a student's enrollment record from a course.")]
     public async Task<IActionResult> DeleteEnrollment(int courseId, int id, CancellationToken ct)
     {
         var course = await courseService.GetByIdAsync(courseId, ct);
@@ -106,5 +111,52 @@ public class EnrollmentsController(
 
         var deleted = await enrollmentService.CancelEnrollmentAsync(courseId, id, ct);
         return deleted ? NoContent() : NotFound();
+    }
+
+    // =========================================================================
+    // CQRS V2 OPERATIONS (Step 9 Additions)
+    // =========================================================================
+
+    [HttpPost("api/v{version:apiVersion}/enrollments")]
+    [ApiVersion("2.0")]
+    public async Task<IActionResult> Enroll(
+        EnrollStudentCommand command, CancellationToken ct)
+    {
+        var result = await mediator.Send(command, ct);
+
+        if (result.IsSuccess)
+        {
+            var created = result.Value;
+            return CreatedAtAction(
+                nameof(GetSchedule),
+                new { version = "2.0", studentId = created.StudentId },
+                created);
+        }
+
+        var error = result.Error;
+
+var status = error.Code?.Trim() switch
+{
+    "course_not_found" => StatusCodes.Status404NotFound,
+    "course_full" or "already_enrolled" => StatusCodes.Status409Conflict,
+    _ => StatusCodes.Status400BadRequest
+};
+
+        return Problem(
+            statusCode: status,
+            title: "Enrollment rejected",
+            detail: error.Message,
+            type: $"https://tms.local/errors/{error.Code}");
+    }
+
+    [HttpGet("api/v{version:apiVersion}/enrollments/{studentId}/schedule")]
+    [ApiVersion("2.0")]
+    public async Task<IActionResult> GetSchedule(
+        int studentId, CancellationToken ct)
+    {
+        var schedule = await mediator.Send(
+            new GetStudentScheduleQuery(studentId), ct);
+
+        return Ok(schedule);
     }
 }
