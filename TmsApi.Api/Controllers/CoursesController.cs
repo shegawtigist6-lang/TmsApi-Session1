@@ -1,8 +1,8 @@
-
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using TmsApi.Application.DTOs;
 using TmsApi.Application.Interfaces;
+using Asp.Versioning;
 
 namespace TmsApi.Api.Controllers;
 
@@ -16,9 +16,11 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
     // =========================================================================
     // GET ALL COURSES WITH PAGINATION
     // =========================================================================
-  [HttpGet]
-[ProducesResponseType(typeof(PagedResponse<CourseResponseDto>), StatusCodes.Status200OK)]
-[EndpointSummary("List courses with pagination")]
+    [HttpGet]
+    [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
+    [ProducesResponseType(typeof(PagedResponse<CourseResponseDto>), StatusCodes.Status200OK)]
+    [EndpointSummary("List courses with pagination")]
     [EndpointDescription("Returns a paginated, optionally filtered list of TMS courses. PageSize is capped at 50.")]
     public async Task<IActionResult> GetCourses([FromQuery] PagedRequest request, CancellationToken ct)
     {
@@ -30,6 +32,8 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
     // GET COURSE BY ID WITH HATEOAS LINKS
     // =========================================================================
     [HttpGet("{id:int}", Name = nameof(GetCourseById))]
+    [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [ProducesResponseType(typeof(CourseDetailDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [EndpointSummary("Get a course by ID")]
@@ -53,10 +57,8 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
             new LinkDto(selfUrl!, "update", "PUT"),
             new LinkDto(selfUrl!, "delete", "DELETE"),
             new LinkDto(enrollmentsUrl!, "enrollments", "GET")
-            
         };
 
-        // Add enroll link only if the course has available capacity
         if (course.EnrollmentCount < course.MaxCapacity)
         {
             links.Add(new LinkDto(enrollmentsUrl!, "enroll", "POST"));
@@ -79,6 +81,8 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
     // CREATE COURSE WITH BUSINESS RULE CHECK
     // =========================================================================
     [HttpPost]
+    [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [ProducesResponseType(typeof(CourseResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -99,9 +103,13 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
         var result = await courseService.CreateAsync(request, ct);
         return CreatedAtAction(nameof(GetCourseById), new { id = result.Id }, result);
     }
-    // 4. UPDATE COURSE (PUT)
+
+    // =========================================================================
+    // UPDATE COURSE (PUT)
     // =========================================================================
     [HttpPut("{id:int}")]
+    [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [ProducesResponseType(typeof(CourseResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [EndpointSummary("Update a course")]
@@ -113,9 +121,11 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
     }
 
     // =========================================================================
-    // 5. DELETE COURSE (DELETE)
+    // DELETE COURSE (DELETE)
     // =========================================================================
     [HttpDelete("{id:int}")]
+    [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [EndpointSummary("Delete a course")]
@@ -125,5 +135,4 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
         var deleted = await courseService.DeleteAsync(id, ct);
         return deleted ? NoContent() : NotFound();
     }
-    
 }

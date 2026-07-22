@@ -6,12 +6,13 @@ using TmsApi.Infrastructure.Persistence;
 using FluentValidation;
 using Asp.Versioning; 
 using MediatR;
+using TmsApi.Infrastructure.Repositories;
+using Microsoft.Extensions.Caching.Hybrid;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
 
-// MediatR, Validators, and Behaviors registrations (Step 8 Additions)
 builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(TmsApi.Application.Enrollments.Commands.EnrollStudentHandler).Assembly));
 
@@ -21,17 +22,7 @@ builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TmsApi.Applic
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TmsApi.Application.Behaviors.ValidationBehavior<,>));
 
 builder.Services.AddExceptionHandler<TmsApi.Api.ExceptionHandlers.GlobalExceptionHandler>();
-
-// Configure OpenAPI documents for version 1 and version 2
-builder.Services.AddOpenApi("v1", options =>
-{
-    options.ShouldInclude = description => description.GroupName == "v1";
-});
-builder.Services.AddOpenApi("v2", options =>
-{
-    options.ShouldInclude = description => description.GroupName == "v2";
-});
-
+//builder.Services.AddScoped<ICachedCourseService, CachedCourseService>();
 // Configure API Versioning services
 builder.Services.AddApiVersioning(options =>
 {
@@ -49,6 +40,16 @@ builder.Services.AddApiVersioning(options =>
     options.SubstituteApiVersionInUrl = true;
 });
 
+// Configure OpenAPI documents for version 1 and version 2
+builder.Services.AddOpenApi("v1", options =>
+{
+    options.ShouldInclude = description => description.GroupName == "v1";
+});
+builder.Services.AddOpenApi("v2", options =>
+{
+    options.ShouldInclude = description => description.GroupName == "v2";
+});
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("TmsDatabase")));
 
@@ -60,26 +61,34 @@ builder.Services.AddControllers(options =>
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
 builder.Services.AddScoped<IStudentService, StudentService>();
-
+builder.Services.AddScoped<ICachedCourseService, CachedCourseService>();
+builder.Services.AddScoped<ICourseRepository, CourseRepository>();
+builder.Services.AddHybridCache(options =>
+{
+    
+    options.DefaultEntryOptions = new HybridCacheEntryOptions
+    {
+        Expiration = TimeSpan.FromMinutes(10),
+        LocalCacheExpiration = TimeSpan.FromMinutes(2)
+    };
+});
 var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-// Register the deprecation middleware early in the pipeline
 app.UseMiddleware<TmsApi.Middleware.V1DeprecationMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     
-    // Configure Scalar to display both v1 and v2 in the sidebar dropdown
     app.MapScalarApiReference(options =>
     {
         options.WithTitle("TMS API Reference")
                .WithTheme(ScalarTheme.DeepSpace)
                .WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient);
-
+               
         options.AddDocument("v1", "API Version 1.0")
                .AddDocument("v2", "API Version 2.0");
     });
