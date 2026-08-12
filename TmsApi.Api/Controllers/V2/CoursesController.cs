@@ -5,6 +5,7 @@ using TmsApi.Application.Interfaces;
 namespace TmsApi.Api.Controllers.V2;
 
 [ApiController]
+[ApiExplorerSettings(GroupName = "v2")]
 [Route("api/v{version:apiVersion}/courses")]
 [ApiVersion("2.0")]
 public class CoursesController(ICachedCourseService cachedService) : ControllerBase

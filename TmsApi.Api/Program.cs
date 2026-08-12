@@ -1,17 +1,24 @@
+using System.Threading.Channels;
 using System.Threading.RateLimiting;
+using Asp.Versioning; 
+using FluentValidation;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Scalar.AspNetCore;
-using TmsApi.Application.Interfaces;
-using TmsApi.Infrastructure.Services; 
-using TmsApi.Infrastructure.Persistence;
-using FluentValidation;
-using Asp.Versioning; 
-using MediatR;
-using TmsApi.Infrastructure.Repositories;
 using Microsoft.Extensions.Caching.Hybrid;
+using Scalar.AspNetCore;
+using TmsApi.Api.Hubs;
+using TmsApi.Api.Notifications;
 using TmsApi.Api.RateLimiting;
+using TmsApi.Application.Interfaces;
+using TmsApi.Application.Notifications;
+using TmsApi.Application.Transcripts;
+using TmsApi.Infrastructure.Persistence;
+using TmsApi.Infrastructure.Repositories;
+using TmsApi.Infrastructure.Services; 
+using TmsApi.Infrastructure.Transcripts;
+using TmsApi.Infrastructure.Workers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +28,19 @@ builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(TmsApi.Application.Enrollments.Commands.EnrollStudentHandler).Assembly));
 
 builder.Services.AddValidatorsFromAssembly(typeof(TmsApi.Application.Enrollments.Commands.EnrollStudentValidator).Assembly);
+
+// Session 3: Transcripts Status Store and Bounded Channel Registrations
+builder.Services.AddSingleton<ITranscriptStatusStore, InMemoryTranscriptStatusStore>();
+builder.Services.AddSingleton(Channel.CreateBounded<TranscriptRequest>(
+    new BoundedChannelOptions(100)
+    {
+        FullMode = BoundedChannelFullMode.Wait
+    }));
+builder.Services.AddHostedService<TranscriptWorker>();
+
+// Session 6: SignalR and Notification Service Registrations
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<ITranscriptNotificationService, SignalRTranscriptNotificationService>();
 
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TmsApi.Application.Behaviors.LoggingBehavior<,>));
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TmsApi.Application.Behaviors.ValidationBehavior<,>));
@@ -155,12 +175,22 @@ builder.Services.AddHybridCache(options =>
     };
 });
 
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAngular", policy =>
+        policy.WithOrigins("http://localhost:4200")
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials());
+});
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
 app.UseRouting();
+app.UseCors("AllowAngular");
 app.UseRateLimiter();
 
 app.UseMiddleware<TmsApi.Middleware.V1DeprecationMiddleware>();
@@ -181,6 +211,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapControllers();
+app.MapHub<TmsHub>("/hubs/tms");
 
 if (app.Environment.IsDevelopment())
 { 
