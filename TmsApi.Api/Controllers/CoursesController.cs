@@ -8,6 +8,7 @@ namespace TmsApi.Api.Controllers;
 
 [ApiController]
 [Route("api/courses")]
+[Route("api/v{version:apiVersion}/courses")] // Added to support /api/v1/courses routes sent by Angular
 [Tags("Courses")]
 [Produces("application/json")]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
@@ -31,7 +32,7 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
     // =========================================================================
     // GET COURSE BY ID WITH HATEOAS LINKS
     // =========================================================================
-    [HttpGet("{id:int}", Name = nameof(GetCourseById))]
+    [HttpGet("{id:int}")] // Removed Name property to prevent duplicate route name exception
     [ApiVersion("1.0")]
     [ApiVersion("2.0")]
     [ProducesResponseType(typeof(CourseDetailDto), StatusCodes.Status200OK)]
@@ -43,7 +44,12 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
         var course = await courseService.GetByIdAsync(id, ct);
         if (course is null) return NotFound();
 
-        var selfUrl = linkGenerator.GetPathByName(HttpContext, nameof(GetCourseById), new { id });
+        // Used GetPathByAction instead of GetPathByName to handle multiple routes
+        var selfUrl = linkGenerator.GetPathByAction(
+            HttpContext, 
+            action: nameof(GetCourseById), 
+            controller: "Courses", 
+            values: new { id });
         
         var enrollmentsUrl = linkGenerator.GetPathByAction(
             HttpContext, 
@@ -128,10 +134,25 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
     [ApiVersion("2.0")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [EndpointSummary("Delete a course")]
     [EndpointDescription("Removes a course permanently from the system.")]
     public async Task<IActionResult> DeleteCourse(int id, CancellationToken ct)
     {
+        var course = await courseService.GetByIdAsync(id, ct);
+        if (course is null) return NotFound();
+
+        // Module 10 Optimistic Rollback Rule: Return 409 Conflict if active enrollments exist
+        if (course.EnrollmentCount > 0)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Title = "Cannot delete course",
+                Detail = "Cannot delete course: active student enrollments exist.",
+                Status = StatusCodes.Status409Conflict
+            });
+        }
+
         var deleted = await courseService.DeleteAsync(id, ct);
         return deleted ? NoContent() : NotFound();
     }

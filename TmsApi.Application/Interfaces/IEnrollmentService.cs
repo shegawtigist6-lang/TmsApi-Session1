@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using TmsApi.Application.DTOs;
 using TmsApi.Domain.Entities;
 
@@ -6,14 +5,14 @@ namespace TmsApi.Application.Interfaces;
 
 public interface IEnrollmentService
 {
-    Task<EnrollmentResponseDto?> GetByIdAsync(int courseId, int id, CancellationToken cancellationToken);
-    Task<EnrollmentResponseDto> CreateAsync(int courseId, EnrollStudentRequest request, CancellationToken cancellationToken);
-    Task<List<EnrollmentResponseDto>> GetByCourseAsync(int courseId, CancellationToken cancellationToken);
-    Task<EnrollmentResponseDto?> UpdateStatusAsync(int courseId, int id, object request, CancellationToken cancellationToken);
-    Task<bool> CancelEnrollmentAsync(int courseId, int id, CancellationToken cancellationToken);
+    Task<bool> CancelEnrollmentAsync(int courseId, int id, CancellationToken ct = default);
+    Task<bool> ExistsAsync(int studentId, string courseCode, CancellationToken ct = default);
+    Task AddAsync(Enrollment enrollment, CancellationToken ct = default);
+    Task<IEnumerable<Enrollment>> GetByStudentIdAsync(int studentId, CancellationToken ct = default);
 
-    // New additions for Session 7 Exercise 2
-    Task<bool> ExistsAsync(int studentId, string courseCode, CancellationToken ct);
-    Task AddAsync(Enrollment enrollment, CancellationToken ct);
-    Task<IEnumerable<Enrollment>> GetByStudentIdAsync(int studentId, CancellationToken ct);
+    Task<IReadOnlyList<EnrollmentResponseDto>> GetAllAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<EnrollmentResponseDto>> GetByCourseAsync(int courseId, CancellationToken ct = default);
+    Task<EnrollmentResponseDto?> GetByIdAsync(int courseId, int id, CancellationToken ct = default);
+    Task<EnrollmentResponseDto?> CreateAsync(int courseId, EnrollStudentRequest request, CancellationToken ct = default);
+    Task<EnrollmentResponseDto?> UpdateStatusAsync(int courseId, int id, UpdateEnrollmentRequest request, CancellationToken ct = default);
 }

@@ -28,6 +28,15 @@ public class EnrollmentsController(
     IHubContext<TmsHub, ITmsHubClient> hubContext)
     : ControllerBase
 {
+    [HttpGet("api/enrollments")]
+    [HttpGet("api/v{version:apiVersion}/enrollments")]
+    [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
+    public async Task<IActionResult> GetAllEnrollments(CancellationToken ct)
+    {
+        var enrollments = await enrollmentService.GetAllAsync();
+        return Ok(enrollments);
+    }
     // =========================================================================
     // GET ALL ENROLLMENTS FOR A COURSE (V1)
     // =========================================================================

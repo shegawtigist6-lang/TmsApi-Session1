@@ -1,55 +1,99 @@
 using Microsoft.EntityFrameworkCore;
-using TmsApi.Application.DTOs;
 using TmsApi.Domain.Entities;
+
 namespace TmsApi.Infrastructure.Persistence;
+
 public static class DataSeeder
 {
-private static readonly (string Code, string Title, int MaxCapacity)
-[] Courses =
-[
-("CSE-101", "Web Development Fundamentals", 30),
-("CSE-102", "TypeScript Essentials",30),
-("CSE-103", "Git and Collaborative Workflows", 25),
-("CSE-201", "ASP.NET Core Fundamentals",28),
-("CSE-202", "Entity Framework Core and PostgreSQL", 28),
-("CSE-203", "Building RESTful Web APIs",
-28),
-("CSE-301", "Advanced Web API Patterns",24),
-("CSE-302", "Angular Fundamentals",26),
-("CSE-303", "Angular Advanced",24),
-("CSE-304", "Full-Stack Integration",22),
-("CSE-305", "Testing and Quality Assurance", 22),
-("CSE-306", "Security and Authentication", 20),
-("DAT-101", "Database Design Foundations", 30),
-("DAT-201", "Advanced SQL and Indexing",26),
-("DAT-202", "Data Modelling for the Web",26),
-("ARC-101", "Software Architecture Patterns", 22),
-("ARC-201", "Cloud-Native Architecture",22),
-("DEV-101", "DevOps Foundations",24),
-("DEV-201", "Continuous Delivery Pipelines", 22),
-("MOB-101", "Mobile App Foundations",24),
-("MOB-201", "Cross-Platform Mobile",22),
-("AI-101", "Applied Machine Learning",20),
-("AI-201", "Generative AI for Developers", 18),
-("UX-101", "UX Research and Wireframing", 24),
-("UX-201", "Design Systems and Tokens",22),
-];
-public static async Task SeedAsync(AppDbContext context, CancellationToken ct = default)
-{
-//await context.Database.MigrateAsync(ct);
-if (await context.Courses.AnyAsync(ct))
-{
-return;
-}
-foreach (var (code, title, maxCapacity) in Courses)
-{
-context.Courses.Add(new Course
-{
-Code = code,
-Title = title,
-MaxCapacity = maxCapacity
-});
-}
-await context.SaveChangesAsync(ct);
-}
+    private static readonly (string Code, string Title, int MaxCapacity)[] Courses =
+    [
+        ("CSE-101", "Web Development Fundamentals", 30),
+        ("CSE-102", "TypeScript Essentials", 30),
+        ("CSE-103", "Git and Collaborative Workflows", 25),
+        ("CSE-201", "ASP.NET Core Fundamentals", 28),
+        ("CSE-202", "Entity Framework Core and PostgreSQL", 28),
+        ("CSE-203", "Building RESTful Web APIs", 28),
+        ("CSE-301", "Advanced Web API Patterns", 24),
+        ("CSE-302", "Angular Fundamentals", 26),
+        ("CSE-303", "Angular Advanced", 24),
+        ("CSE-304", "Full-Stack Integration", 22),
+        ("CSE-305", "Testing and Quality Assurance", 22),
+        ("CSE-306", "Security and Authentication", 20),
+        ("DAT-101", "Database Design Foundations", 30),
+        ("DAT-201", "Advanced SQL and Indexing", 26),
+        ("DAT-202", "Data Modelling for the Web", 26),
+        ("ARC-101", "Software Architecture Patterns", 22),
+        ("ARC-201", "Cloud-Native Architecture", 22),
+        ("DEV-101", "DevOps Foundations", 24),
+        ("DEV-201", "Continuous Delivery Pipelines", 22),
+        ("MOB-101", "Mobile App Foundations", 24),
+        ("MOB-201", "Cross-Platform Mobile", 22),
+        ("AI-101", "Applied Machine Learning", 20),
+        ("AI-201", "Generative AI for Developers", 18),
+        ("UX-101", "UX Research and Wireframing", 24),
+        ("UX-201", "Design Systems and Tokens", 22),
+    ];
+
+    public static async Task SeedAsync(AppDbContext context, CancellationToken ct = default)
+    {
+        // 1. Seed Courses if table is empty
+        if (!await context.Courses.AnyAsync(ct))
+        {
+            foreach (var (code, title, maxCapacity) in Courses)
+            {
+                context.Courses.Add(new Course
+                {
+                    Code = code,
+                    Title = title,
+                    MaxCapacity = maxCapacity
+                });
+            }
+            await context.SaveChangesAsync(ct);
+        }
+
+        // 2. Seed Students if table is empty
+        if (!await context.Students.AnyAsync(ct))
+        {
+            context.Students.AddRange(
+                new Student { Name = "Liya Kebede", RegistrationNumber = "REG-001" },
+                new Student { Name = "Abebe Bikila", RegistrationNumber = "REG-002" },
+                new Student { Name = "Chala Kebede", RegistrationNumber = "REG-003" },
+                new Student { Name = "Bethlehem Tadesse", RegistrationNumber = "REG-004" },
+                new Student { Name = "Dawit Yohannes", RegistrationNumber = "REG-005" },
+                new Student { Name = "Eleni Solomon", RegistrationNumber = "REG-006" }
+            );
+            await context.SaveChangesAsync(ct);
+        }
+
+        // 3. Seed Enrollments if table is empty
+        if (!await context.Enrollments.AnyAsync(ct))
+        {
+            var students = await context.Students.ToListAsync(ct);
+            var coursesList = await context.Courses.ToListAsync(ct);
+
+            if (students.Count > 0 && coursesList.Count > 0)
+            {
+                var statusList = new[] { "Pending", "Approved", "Rejected", "Pending", "Approved", "Pending", "Approved", "Pending", "Approved", "Pending", "Approved", "Pending" };
+                var enrollments = new List<Enrollment>();
+
+                for (int i = 0; i < 12; i++)
+                {
+                    var student = students[i % students.Count];
+                    var course = coursesList[i % coursesList.Count];
+                    var status = statusList[i % statusList.Length];
+
+                    enrollments.Add(new Enrollment
+                    {
+                        StudentId = student.Id,
+                        CourseId = course.Id,
+                        Status = status,
+                        EnrolledAt = DateTime.UtcNow.AddDays(-i)
+                    });
+                }
+
+                context.Enrollments.AddRange(enrollments);
+                await context.SaveChangesAsync(ct);
+            }
+        }
+    }
 }

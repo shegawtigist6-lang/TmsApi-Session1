@@ -13,7 +13,6 @@ public class InMemoryTranscriptStatusStore : ITranscriptStatusStore
         var status = new TranscriptStatus(
             reportId, studentId, TranscriptState.Queued,
             RequestedAt: DateTimeOffset.UtcNow);
-
         _byReportId[reportId] = status;
         return Task.FromResult(status);
     }
