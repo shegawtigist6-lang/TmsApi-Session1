@@ -25,6 +25,9 @@ using TmsApi.Infrastructure.Repositories;
 using TmsApi.Infrastructure.Services;
 using TmsApi.Infrastructure.Transcripts;
 using TmsApi.Infrastructure.Workers;
+using Microsoft.AspNetCore.Authorization;
+using Tms.Api.Authorization;
+using TmsApi.Api.Authorization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -149,6 +152,14 @@ builder.Services.AddRateLimiter(options =>
         opt.QueueLimit = 2;
     });
 
+    // Exercise 7: Fixed Window Limiter for Auth
+    options.AddFixedWindowLimiter("AuthLimiter", opt =>
+    {
+        opt.PermitLimit = 5;
+        opt.Window = TimeSpan.FromMinutes(1);
+        opt.QueueLimit = 0;
+    });
+
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
     options.OnRejected = async (context, ct) =>
@@ -170,6 +181,11 @@ builder.Services.AddRateLimiter(options =>
         }, ct);
     };
 });
+
+builder.Services.AddAuthorizationBuilder()
+.AddPolicy("CanEditCourse", policy =>
+policy.Requirements.Add(new CourseInstructorRequirement()));
+builder.Services.AddSingleton<IAuthorizationHandler, CourseInstructorHandler>();
 
 // API Versioning Configuration
 builder.Services.AddApiVersioning(options =>
@@ -263,6 +279,18 @@ app.UseRouting();
 
 // CORS Middleware Pipeline Position
 app.UseCors("TmsClient");
+
+// Exercise 7: Security Response Headers Middleware
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
+    context.Response.Headers.Append("X-Frame-Options", "DENY");
+    context.Response.Headers.Append("Referrer-Policy", "strict-origin-when-cross-origin");
+    context.Response.Headers.Append(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data: https:; connect-src 'self' https://api.scalar.com; img-src 'self' data:;");
+    await next();
+});
 
 app.Use(async (context, next) =>
 {

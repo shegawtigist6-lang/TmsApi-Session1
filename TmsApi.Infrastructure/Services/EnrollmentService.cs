@@ -11,44 +11,44 @@ public class EnrollmentService(
     AppDbContext context,
     ILogger<EnrollmentService> logger) : IEnrollmentService
 {
-    
+    public async Task<EnrollmentResponseDto?> GetByIdAsync(
+     int courseId,
+     int id,
+     CancellationToken ct = default)
+    {
+        return await context.Enrollments
+            .AsNoTracking()
+            .Where(e => e.Id == id && e.CourseId == courseId)
+            .Select(e => new EnrollmentResponseDto(
+                e.Id,
+                e.CourseId,
+                e.StudentId,
+                e.EnrolledAt,
+                e.Status,
+                e.Course.Title,
+                e.Course.Code,
+                e.Student.Name))
+            .FirstOrDefaultAsync(ct);
+    }
 
-   public async Task<EnrollmentResponseDto?> GetByIdAsync(
-    int courseId,
-    int id,
-    CancellationToken ct = default)
-{
-    return await context.Enrollments
-        .AsNoTracking()
-        .Where(e => e.Id == id && e.CourseId == courseId)
-        .Select(e => new EnrollmentResponseDto(
-            e.Id,
-            e.CourseId,
-            e.StudentId,
-            e.EnrolledAt,
-            e.Status,
-            e.Course.Title,
-            e.Course.Code,
-            e.Student.Name))
-        .FirstOrDefaultAsync(ct);
-}
+    public async Task<IReadOnlyList<EnrollmentResponseDto>> GetAllAsync(
+     CancellationToken ct = default)
+    {
+        return await context.Enrollments
+            .AsNoTracking()
+            .Select(e => new EnrollmentResponseDto(
+                e.Id,
+                e.CourseId,
+                e.StudentId,
+                e.EnrolledAt,
+                e.Status,
+                e.Course.Title,
+                e.Course.Code,
+                e.Student.Name))
+            .ToListAsync(ct);
+    }
 
-   public async Task<IReadOnlyList<EnrollmentResponseDto>> GetAllAsync(
-    CancellationToken ct = default)
-{
-    return await context.Enrollments
-        .AsNoTracking()
-        .Select(e => new EnrollmentResponseDto(
-            e.Id,
-            e.CourseId,
-            e.StudentId,
-            e.EnrolledAt,
-            e.Status,
-            e.Course.Title,
-            e.Course.Code,
-            e.Student.Name))
-        .ToListAsync(ct);
-}    public async Task<EnrollmentResponseDto?> CreateAsync(int courseId, EnrollStudentRequest request, CancellationToken ct = default)
+    public async Task<EnrollmentResponseDto?> CreateAsync(int courseId, EnrollStudentRequest request, CancellationToken ct = default)
     {
         var enrollment = new Enrollment
         {
@@ -78,11 +78,8 @@ public class EnrollmentService(
 
         await context.SaveChangesAsync(ct);
 
-        return new EnrollmentResponseDto(
-            enrollment.Id,
-            enrollment.CourseId,
-            enrollment.StudentId,
-            enrollment.EnrolledAt);
+        // የተሟላውን የኮርስ እና የተማሪ መረጃ ይዞ እንዲመለስ GetByIdAsync እንጠቀማለን
+        return await GetByIdAsync(courseId, id, ct);
     }
 
     public async Task<bool> CancelEnrollmentAsync(int courseId, int id, CancellationToken ct = default)
@@ -118,22 +115,22 @@ public class EnrollmentService(
             .ToListAsync(ct);
     }
 
-   public async Task<IReadOnlyList<EnrollmentResponseDto>> GetByCourseAsync(
-    int courseId,
-    CancellationToken ct = default)
-{
-    return await context.Enrollments
-        .AsNoTracking()
-        .Where(e => e.CourseId == courseId)
-        .Select(e => new EnrollmentResponseDto(
-            e.Id,
-            e.CourseId,
-            e.StudentId,
-            e.EnrolledAt,
-            e.Status,
-            e.Course.Title,
-            e.Course.Code,
-            e.Student.Name))
-        .ToListAsync(ct);
-}
+    public async Task<IReadOnlyList<EnrollmentResponseDto>> GetByCourseAsync(
+     int courseId,
+     CancellationToken ct = default)
+    {
+        return await context.Enrollments
+            .AsNoTracking()
+            .Where(e => e.CourseId == courseId)
+            .Select(e => new EnrollmentResponseDto(
+                e.Id,
+                e.CourseId,
+                e.StudentId,
+                e.EnrolledAt,
+                e.Status,
+                e.Course.Title,
+                e.Course.Code,
+                e.Student.Name))
+            .ToListAsync(ct);
+    }
 }

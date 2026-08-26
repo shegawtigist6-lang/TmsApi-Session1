@@ -20,5 +20,6 @@ public class Course
 
     // Navigation property for many-to-many relationship
     public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
+    public string? InstructorId { get; set; }
     //public object RowVersion { get; internal set; }
 }

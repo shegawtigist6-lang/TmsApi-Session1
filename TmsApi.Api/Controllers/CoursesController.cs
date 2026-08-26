@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using TmsApi.Application.DTOs;
@@ -6,13 +7,17 @@ using Asp.Versioning;
 
 namespace TmsApi.Api.Controllers;
 
+[Authorize(Roles = "Instructor,Admin")]
 [ApiController]
 [Route("api/courses")]
-[Route("api/v{version:apiVersion}/courses")] // Added to support /api/v1/courses routes sent by Angular
+[Route("api/v{version:apiVersion}/courses")]
 [Tags("Courses")]
 [Produces("application/json")]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
-public class CoursesController(ICourseService courseService, LinkGenerator linkGenerator) : ControllerBase
+public class CoursesController(
+    ICourseService courseService, 
+    LinkGenerator linkGenerator,
+    IAuthorizationService authorizationService) : ControllerBase
 {
     // =========================================================================
     // GET ALL COURSES WITH PAGINATION
@@ -32,7 +37,7 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
     // =========================================================================
     // GET COURSE BY ID WITH HATEOAS LINKS
     // =========================================================================
-    [HttpGet("{id:int}")] // Removed Name property to prevent duplicate route name exception
+    [HttpGet("{id:int}")]
     [ApiVersion("1.0")]
     [ApiVersion("2.0")]
     [ProducesResponseType(typeof(CourseDetailDto), StatusCodes.Status200OK)]
@@ -44,7 +49,6 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
         var course = await courseService.GetByIdAsync(id, ct);
         if (course is null) return NotFound();
 
-        // Used GetPathByAction instead of GetPathByName to handle multiple routes
         var selfUrl = linkGenerator.GetPathByAction(
             HttpContext, 
             action: nameof(GetCourseById), 
@@ -111,17 +115,27 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
     }
 
     // =========================================================================
-    // UPDATE COURSE (PUT)
+    // UPDATE COURSE (PUT) - WITH RESOURCE-BASED AUTHORIZATION
     // =========================================================================
     [HttpPut("{id:int}")]
     [ApiVersion("1.0")]
     [ApiVersion("2.0")]
     [ProducesResponseType(typeof(CourseResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [EndpointSummary("Update a course")]
-    [EndpointDescription("Updates the title and maximum capacity of an existing course.")]
+    [EndpointDescription("Updates the title and maximum capacity of an existing course. Enforces ownership check.")]
     public async Task<IActionResult> UpdateCourse(int id, UpdateCourseRequest request, CancellationToken ct)
     {
+        var course = await courseService.GetByIdAsync(id, ct);
+        if (course is null) return NotFound();
+
+        var authResult = await authorizationService.AuthorizeAsync(User, course, "CanEditCourse");
+        if (!authResult.Succeeded)
+        {
+            return Forbid();
+        }
+
         var result = await courseService.UpdateAsync(id, request, ct);
         return result is not null ? Ok(result) : NotFound();
     }
@@ -142,7 +156,6 @@ public class CoursesController(ICourseService courseService, LinkGenerator linkG
         var course = await courseService.GetByIdAsync(id, ct);
         if (course is null) return NotFound();
 
-        // Module 10 Optimistic Rollback Rule: Return 409 Conflict if active enrollments exist
         if (course.EnrollmentCount > 0)
         {
             return Conflict(new ProblemDetails
